@@ -16,7 +16,7 @@ function Triangle(v0, v1, v2) {
     this.normal = [0, 0, 0];
 }
 
-// Допоміжні векторні функції
+// допоміжні векторні функції
 function subVec(a, b) {
     return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 }
@@ -76,7 +76,7 @@ function CreateSurfaceData(data, uSteps = 40, vSteps = 20) {
     let vertices = [];
     let triangles = [];
 
-    // Параметри Wallis's Conical Edge (Варіант 12)
+    // параметри Wallis's Conical Edge - варіант 12
     const a = 1.05;
     const b = 1.0;
     const c = 1.0;
@@ -86,7 +86,7 @@ function CreateSurfaceData(data, uSteps = 40, vSteps = 20) {
     const vMin = -1.2;
     const vMax = 1.2;
 
-    // 1. Генерація сітки вершин
+    // генерація сітки вершин
     for (let i = 0; i <= uSteps; i++) {
         let u = uMin + (i / uSteps) * (uMax - uMin);
         let cosU = Math.cos(u);
@@ -102,7 +102,7 @@ function CreateSurfaceData(data, uSteps = 40, vSteps = 20) {
         }
     }
 
-    // 2. Побудова трикутників та прив'язка їх до вершин
+    // побудова трикутників та прив'язка їх до вершин
     const rowLen = vSteps + 1;
     for (let i = 0; i < uSteps; i++) {
         for (let j = 0; j < vSteps; j++) {
@@ -111,7 +111,7 @@ function CreateSurfaceData(data, uSteps = 40, vSteps = 20) {
             let v2 = (i + 1) * rowLen + (j + 1);
             let v3 = i * rowLen + (j + 1);
 
-            // Перший трикутник (v0, v1, v2)
+            // перший трикутник (v0, v1, v2)
             let t1 = new Triangle(v0, v1, v2);
             let t1Idx = triangles.length;
             triangles.push(t1);
@@ -119,7 +119,7 @@ function CreateSurfaceData(data, uSteps = 40, vSteps = 20) {
             vertices[v1].triangles.push(t1Idx);
             vertices[v2].triangles.push(t1Idx);
 
-            // Другий трикутник (v0, v2, v3)
+            // другий трикутник (v0, v2, v3)
             let t2 = new Triangle(v0, v2, v3);
             let t2Idx = triangles.length;
             triangles.push(t2);
@@ -129,7 +129,7 @@ function CreateSurfaceData(data, uSteps = 40, vSteps = 20) {
         }
     }
 
-    // 3. Обчислення нормалі кожної грані (трикутника)
+    // обчислення нормалі кожної грані трикутника
     for (let i = 0; i < triangles.length; i++) {
         let t = triangles[i];
         let p0 = vertices[t.v0].p;
@@ -141,7 +141,7 @@ function CreateSurfaceData(data, uSteps = 40, vSteps = 20) {
         t.normal = normalizeVec(crossVec(edge1, edge2));
     }
 
-    // 4. Facet Average normal: підсумовуємо нормалі всіх суміжних трикутників у вершині та нормалізуємо
+    // Facet Average normal: підсумовуємо нормалі всіх суміжних трикутників у вершині та нормалізуємо
     for (let i = 0; i < vertices.length; i++) {
         let v = vertices[i];
         let sum = [0, 0, 0];
@@ -156,7 +156,7 @@ function CreateSurfaceData(data, uSteps = 40, vSteps = 20) {
         v.normal = normalizeVec(sum);
     }
 
-    // 5. Формування типізованих масивів для WebGL
+    // формування типізованих масивів для WebGL
     data.verticesF32 = new Float32Array(vertices.length * 3);
     data.normalsF32 = new Float32Array(vertices.length * 3);
 
