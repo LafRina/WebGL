@@ -1,12 +1,60 @@
-
-
-// Vertex shader
+// Vertex shader (Gouraud Shading)
 const vertexShaderSource = `
 attribute vec3 vertex;
+attribute vec3 normal;
+
+uniform mat4 ModelViewMatrix;
 uniform mat4 ModelViewProjectionMatrix;
+uniform mat3 NormalMatrix;
+uniform vec3 lightPosition; // Вже помножена на ModelViewMatrix у JS
+
+varying vec3 vColor;
 
 void main() {
-    gl_Position = ModelViewProjectionMatrix * vec4(vertex,1.0);
+    // Координати вершини у просторі камери (View space)
+    vec4 vertPos4 = ModelViewMatrix * vec4(vertex, 1.0);
+    vec3 vertPos = vec3(vertPos4) / vertPos4.w;
+
+    // Трансформована нормаль у просторі камери
+    vec3 N = normalize(NormalMatrix * normal);
+
+    // Вектор на джерело світла
+    vec3 L = normalize(lightPosition - vertPos);
+
+    // Вектор на спостерігача (global viewer model за підказкою: (0, 0, 1))
+    vec3 V = vec3(0.0, 0.0, 1.0);
+
+    // Якщо поверхня повернена зворотним боком до камери, розвертаємо нормаль
+    if (dot(N, V) < 0.0) {
+        N = -N;
+    }
+
+    // Вектор відбитого променя
+    vec3 R = reflect(-L, N);
+
+    // Компоненти освітлення (Ambient + Diffuse + Specular)
+    vec3 ambientColor  = vec3(0.15, 0.12, 0.25);
+    vec3 diffuseColor  = vec3(0.25, 0.65, 0.90);
+    vec3 specularColor = vec3(1.00, 1.00, 1.00);
+    float shininess    = 32.0;
+
+    // 1. Ambient
+    vec3 ambient = ambientColor;
+
+    // 2. Diffuse
+    float diff = max(dot(N, L), 0.0);
+    vec3 diffuse = diff * diffuseColor;
+
+    // 3. Specular
+    float spec = 0.0;
+    if (diff > 0.0) {
+        spec = pow(max(dot(R, V), 0.0), shininess);
+    }
+    vec3 specular = spec * specularColor;
+
+    vColor = ambient + diffuse + specular;
+
+    gl_Position = ModelViewProjectionMatrix * vec4(vertex, 1.0);
 }`;
 
 
@@ -18,7 +66,8 @@ const fragmentShaderSource = `
    precision mediump float;
 #endif
 
-uniform vec4 color;
+varying vec3 vColor;
+
 void main() {
-    gl_FragColor = color;
+    gl_FragColor = vec4(vColor, 1.0);
 }`;
