@@ -235,3 +235,21 @@ function CreateSurfaceData(data, uSteps = 60, vSteps = 30) {
         data.indicesU16[i * 3 + 2] = triangles[i].v2;
     }
 }
+
+// Обчислення 3D-координат точки на поверхні за нормалізованими параметрами (uNorm, vNorm) у [0, 1]
+function GetSurfacePoint(uNorm, vNorm) {
+    const a = 1.05;
+    const b = 1.0;
+    const c = 1.0;
+
+    const u = uNorm * 2.0 * Math.PI;
+    const v = -1.2 + vNorm * 2.4;
+
+    const cosU = Math.cos(u);
+    const sinU = Math.sin(u);
+    const z = c * Math.sqrt(Math.max(1e-6, a * a - b * b * cosU * cosU));
+    const x = v * cosU;
+    const y = v * sinU;
+
+    return [x, y, z];
+}

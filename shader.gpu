@@ -9,21 +9,41 @@ uniform mat4 ModelViewProjectionMatrix;
 uniform mat4 ModelViewMatrix;
 uniform mat3 NormalMatrix;
 
+uniform vec2 pivotPoint;     // Точка (u0, v0), навколо якої обертається текстура
+uniform float texRotation;   // Кут повороту текстури в радіанах
+
 varying vec2 vTexCoord;
 varying vec3 vPosition;
 varying vec3 vNormal;
 varying vec3 vTangent;
 
 void main() {
-    vTexCoord = tex;
+    // 1. Зсуваємо текстурні координати в центр (u0, v0), повертаємо на кут texRotation і повертаємо назад
+    vec2 shifted = tex - pivotPoint;
+    float cosA = cos(texRotation);
+    float sinA = sin(texRotation);
+
+    vec2 rotatedTex = vec2(
+        shifted.x * cosA - shifted.y * sinA,
+        shifted.x * sinA + shifted.y * cosA
+    ) + pivotPoint;
+
+    vTexCoord = rotatedTex;
 
     vec4 vertPos4 = ModelViewMatrix * vec4(vertex, 1.0);
     vPosition = vec3(vertPos4) / vertPos4.w;
 
-    // Переводимо нормаль та дотичну у простір камери (View space)
-    vNormal = normalize(NormalMatrix * normal);
-    vTangent = normalize(NormalMatrix * tangent);
+    // 2. Узгоджуємо дотичний вектор з поворотом текстурних координат для коректного Normal Mapping
+    vec3 N = normalize(NormalMatrix * normal);
+    vec3 T = normalize(NormalMatrix * tangent);
+    T = normalize(T - dot(T, N) * N);
+    vec3 B = cross(N, T);
+    vec3 rotatedT = normalize(T * cosA + B * sinA);
 
+    vNormal = N;
+    vTangent = rotatedT;
+
+    gl_PointSize = 10.0;
     gl_Position = ModelViewProjectionMatrix * vec4(vertex, 1.0);
 }`;
 
@@ -40,7 +60,8 @@ uniform sampler2D iTMU0; // Diffuse texture
 uniform sampler2D iTMU1; // Specular texture
 uniform sampler2D iTMU2; // Normal texture
 
-uniform vec3 lightPosition; // Координати світла у View space
+uniform vec3 lightPosition;
+uniform bool isMarker;
 
 varying vec2 vTexCoord;
 varying vec3 vPosition;
@@ -48,50 +69,46 @@ varying vec3 vNormal;
 varying vec3 vTangent;
 
 void main() {
-    // 1. Нормалізуємо інтерпольовані нормаль і дотичну
+    // Якщо малюємо маркер опорної точки (u0, v0)
+    if (isMarker) {
+        gl_FragColor = vec4(1.0, 0.2, 0.2, 1.0);
+        return;
+    }
+
     vec3 N = normalize(vNormal);
     vec3 T = normalize(vTangent);
 
-    // Якщо видно зворотний бік поверхні, розвертаємо нормаль
     if (!gl_FrontFacing) {
         N = -N;
     }
 
-    // 2. Ортогоналізація Грама-Шмідта з ПРІОРИТЕТОМ ДЛЯ NORMAL:
-    // N залишається фіксованим, коригуємо T так, щоб T був строго перпендикулярним до N
+    // Ортогоналізація Грама-Шмідта з пріоритетом для normal
     T = normalize(T - dot(T, N) * N);
     vec3 B = cross(N, T);
-
-    // Матриця переходу з Tangent Space у View Space
     mat3 TBN = mat3(T, B, N);
 
-    // 3. Зчитуємо нормаль із Normal Map (переводимо з [0, 1] у [-1, 1])
+    // Зчитування нормалі з Normal Map
     vec3 mapNormal = texture2D(iTMU2, vTexCoord).rgb * 2.0 - 1.0;
     vec3 finalNormal = normalize(TBN * mapNormal);
 
-    // 4. Зчитуємо значення з Diffuse та Specular текстур
+    // Зчитування Diffuse та Specular текстур
     vec3 diffuseTex  = texture2D(iTMU0, vTexCoord).rgb;
     vec3 specularTex = texture2D(iTMU1, vTexCoord).rgb;
 
-    // 5. Розрахунок освітлення (Ambient + Diffuse + Specular)
+    // Освітлення (Ambient + Diffuse + Specular)
     vec3 L = normalize(lightPosition - vPosition);
-    vec3 V = vec3(0.0, 0.0, 1.0); // Глобальний спостерігач
+    vec3 V = vec3(0.0, 0.0, 1.0);
     vec3 R = reflect(-L, finalNormal);
 
-    // Ambient
     vec3 ambient = 0.22 * diffuseTex;
-
-    // Diffuse (модулюється diffuse-текстурою)
     float diff = max(dot(finalNormal, L), 0.0);
     vec3 diffuse = diff * diffuseTex;
 
-    // Specular (модулюється specular-текстурою)
     float spec = 0.0;
     if (diff > 0.0) {
         spec = pow(max(dot(R, V), 0.0), 32.0);
     }
     vec3 specular = spec * specularTex;
 
-    vec3 finalColor = ambient + diffuse + specular;
-    gl_FragColor = vec4(finalColor, 1.0);
+    gl_FragColor = vec4(ambient + diffuse + specular, 1.0);
 }`;
